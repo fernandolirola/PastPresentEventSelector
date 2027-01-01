@@ -26,19 +26,15 @@ public sealed class EventQuests(
     HideoutTable hideout,
     BotTable botTable,
     GlobalTable globals,
-    ConfigService config,
     QuestConfig questConfig,
     InventoryConfig inventoryConfig,
     JsonUtil json,
     ISptLogger<EventQuests> logger) : IOnLoad
 {
-    private const string Walter = "674647f38466ebb03408b291";
     private const string LockedCase = "6740987b89d5e1ddc603f4f0";
     private const string CaseKey = "67449b6c89d5e1ddc603f504";
     private const string Contraband = "67408903268737ef6908d432";
     private const string OpenedCase = "674078c4a9c9adf0450d59f9";
-    // workbench recipes from the 2024 event, unlocked by Walter's reward
-    private static readonly string[] WalterRecipes = ["67449c79268737ef6908d636", "6745925da9c9adf0450d5bca"];
     // painted Atomic Defense CQCM masks the Casus belli quests ask for
     private static readonly string[] PaintedMasks = ["67a4b71ad3228756b6088ee2", "67a5c5b6dfdf568c9009af66", "67a5c5df782ce4655104db14", "67a5c5f37f52620c5b05b4d6",
         "67a5c6068fcd9fb73f0752cf", "67a5c61c7f52620c5b05b4d8", "67a5c657782ce4655104db16", "688b3bfa1ed594eccd0c45ee", "68a9a04373d52d47830759c7",
@@ -55,9 +51,8 @@ public sealed class EventQuests(
             var skipped = new HashSet<string>();
             var added = 0;
             questConfig.EventQuests ??= [];
-            // the Halloween 2026 quests belong to the outbreak part; without it they wait like a past event's
             var seasonOf = EventCatalog.Seasonal
-                .Where(s => s.RecreatedQuests is not null && (s.Id != SeasonalIds.Halloween || config.Applied.Halloween.Outbreak2026))
+                .Where(s => s.RecreatedQuests is not null)
                 .SelectMany(s => QuestCatalog.RecreatedFor(s.RecreatedQuests!).Select(id => (id, Season: Enum.Parse<SeasonalEventType>(s.Id, true))))
                 .ToDictionary(x => x.id, x => x.Season);
             var left = new HashSet<string>();
@@ -73,17 +68,18 @@ public sealed class EventQuests(
                 if (left.Contains(id.ToString())) continue;
                 templates.Quests[id] = quest;
                 added++;
+                var name = QuestCatalog.Locales["en"].GetValueOrDefault($"{id} name") ?? "";
                 // same entry as SPT's own seasonal quests
                 if (seasonOf.TryGetValue(id.ToString(), out var season))
-                    questConfig.EventQuests[id] = new EventQuestData { Name = quest.QuestName ?? "", Season = season, StartTimestamp = 1341615600000, EndTimestamp = 0, Yearly = true };
+                    questConfig.EventQuests[id] = new EventQuestData { Name = name, Season = season, StartTimestamp = 1341615600000, EndTimestamp = 0, Yearly = true };
                 else
                     // an end date in the past hides the quest until its event is picked
-                    questConfig.EventQuests[id] = new EventQuestData { Name = quest.QuestName ?? "", Season = SeasonalEventType.None, StartTimestamp = 0, EndTimestamp = 1, Yearly = false };
+                    questConfig.EventQuests[id] = new EventQuestData { Name = name, Season = SeasonalEventType.None, StartTimestamp = 0, EndTimestamp = 1, Yearly = false };
             }
 
             SwapRewards(meta.Swaps ?? []);
             AddLocales(QuestCatalog.Locales, meta.Aliases);
-            UnlockRecipesWith(Walter);
+            LinkRecipes(quests.Where(q => !left.Contains(q.Key.ToString())));
             AddFactionLoot();
             if (inventoryConfig.RandomLootContainers.TryGetValue(OpenedCase, out var opened) && opened.RewardTplPool is { } pool)
                 pool[Contraband] = pool.Values.DefaultIfEmpty(1).Sum();
@@ -173,14 +169,23 @@ public sealed class EventQuests(
         }
     }
 
-    private void UnlockRecipesWith(string questId)
+    /// <summary>The game keeps the crafts of removed quests but not which quest opens them, so the quest's reward would match none.</summary>
+    private void LinkRecipes(IEnumerable<KeyValuePair<MongoId, Quest>> quests)
     {
-        foreach (var recipe in hideout.Production.Recipes ?? [])
-        {
-            if (!WalterRecipes.Contains(recipe.Id.ToString())) continue;
-            foreach (var requirement in recipe.Requirements ?? [])
-                if (requirement.Type == "QuestComplete") requirement.QuestId = questId;
-        }
+        var recipes = hideout.Production.Recipes ?? [];
+        foreach (var (id, quest) in quests)
+            foreach (var reward in quest.Rewards?.Values.SelectMany(r => r ?? []).Where(r => r.Type == RewardType.ProductionScheme) ?? [])
+            {
+                var product = reward.Items?.FirstOrDefault()?.Template;
+                var recipe = recipes.FirstOrDefault(r => r.EndProduct == product && ((int)r.AreaType).ToString() == reward.TraderId?.ToString()
+                    && r.Requirements?.Any(q => q.Type == "QuestComplete" && (q.QuestId is null || q.QuestId == id)) == true);
+                if (recipe is null) continue;
+                // SPT opens the craft to everyone while its quest is missing
+                recipe.Locked = true;
+                foreach (var requirement in recipe.Requirements!.Where(r => r.Type == "QuestComplete")) requirement.QuestId = id;
+                // a quest that opens two crafts has them told apart by the station level
+                if (recipe.Requirements!.FirstOrDefault(r => r.Type == "Area")?.RequiredLevel is { } level) reward.LoyaltyLevel = level;
+            }
     }
 
     private void AddFactionLoot()

@@ -1,30 +1,29 @@
 using System;
-using System.Runtime.CompilerServices;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace PPES.Client;
 
-internal sealed class RitualSpawnGate<TKey, TPrepared> where TKey : class where TPrepared : class
+/// <summary>
+/// Holds a group's escorts until the game asks for them. Keyed by the native object's address, because the game can hand
+/// over a new wrapper for the same object; the entry keeps the object alive so its address is not reused meanwhile.
+/// </summary>
+internal sealed class RitualSpawnGate<TPrepared> where TPrepared : class
 {
-    private sealed class Entry
+    private sealed record Entry(object KeepAlive, TPrepared Prepared);
+
+    private readonly Dictionary<IntPtr, Entry> _pending = new();
+
+    internal bool IsReleased(IntPtr key) => _pending.ContainsKey(key);
+
+    internal bool TryTake(IntPtr key, out TPrepared prepared)
     {
-        internal TPrepared Prepared;
+        var found = _pending.Remove(key, out var entry);
+        prepared = entry?.Prepared;
+        return found;
     }
 
-    private readonly ConditionalWeakTable<TKey, Entry> _pending = new ConditionalWeakTable<TKey, Entry>();
-
-    internal bool IsReleased(TKey key) => _pending.TryGetValue(key, out _);
-
-    internal bool TryTake(TKey key, out TPrepared prepared)
-    {
-        prepared = null;
-        if (!_pending.TryGetValue(key, out var entry)) return false;
-        _pending.Remove(key);
-        prepared = entry.Prepared;
-        return true;
-    }
-
-    internal async Task Run(TKey key, Func<Task<TPrepared>> prepare, Func<bool> stopped,
+    internal async Task Run(IntPtr key, object keepAlive, Func<Task<TPrepared>> prepare, Func<bool> stopped,
         Func<Task> release, Action<Exception> preparationFailed, Action<TPrepared> abandon)
     {
         TPrepared prepared = null;
@@ -35,7 +34,7 @@ internal sealed class RitualSpawnGate<TKey, TPrepared> where TKey : class where 
             if (prepared != null) abandon(prepared);
             return;
         }
-        _pending.Add(key, new Entry { Prepared = prepared });
+        _pending[key] = new Entry(keepAlive, prepared);
         try { await release(); }
         catch
         {

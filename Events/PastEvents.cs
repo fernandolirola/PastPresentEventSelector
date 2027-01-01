@@ -1,5 +1,6 @@
 using PPES.Factions;
 using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Enums;
 
 namespace PPES.Events;
 
@@ -55,9 +56,9 @@ public static partial class EventCatalog
     public static readonly IReadOnlyList<PastEventDef> PastEvents =
     [
         new("shiftingBalance", "Shifting Balance", "Sep 2026", EventTag.Simulated,
-            "Glukhar moves from Reserve to the water treatment plant on Lighthouse and is there in every raid. Unlocks the recreated quest chain Fog of War.",
-            "O Glukhar sai da Reserve para a esta\u00e7\u00e3o de tratamento de \u00e1gua da Lighthouse e aparece em toda raid. Libera a cadeia de quests recriada Fog of War.",
-            [],
+            "Glukhar moves from Reserve to the water treatment plant on Lighthouse and is there in every raid. Unlocks the quest chain Fog of War.",
+            "O Glukhar sai da Reserve para a esta\u00e7\u00e3o de tratamento de \u00e1gua da Lighthouse e aparece em toda raid. Libera a cadeia de quests Fog of War.",
+            ["6a7637fed31fb1191903fc07", "6a763a2fce9a947b4d0918a6", "6a763c7bd31fb1191903fc15", "6a76422ae432ba0a190a7fe4"],
             OnRaid: ctx =>
             {
                 if (ctx.Is("rezervbase")) ctx.Remove("bossGluhar");
@@ -81,7 +82,7 @@ public static partial class EventCatalog
                 foreach (var airdrop in ctx.Location.AirdropParameters ?? [])
                 {
                     airdrop.PlaneAirdropChance = 1;
-                    airdrop.PlaneAirdropMax = Math.Max(airdrop.PlaneAirdropMax ?? 1, 2);
+                    airdrop.PlaneAirdropMax = Math.Max(airdrop.PlaneAirdropMax, 2);
                 }
             },
             Maps: ["lighthouse"],
@@ -92,33 +93,30 @@ public static partial class EventCatalog
             Wiki: "Lighthouse_Airdrops_(26_September_2026)"),
 
         new("scourgeIncursion", "Scourge Incursion", "Oct 2026", EventTag.Simulated,
-            "Scourge, an arena fighter with his own guards, is in every Lab raid. Without this event he keeps the SCOURGE mod's own spawn chance. The quests, items and voice come from the SCOURGE mod. Needs the SCOURGE mod.",
-            "O Scourge, um lutador da arena com os pr\u00f3prios guardas, aparece em toda raid na Lab. Sem este evento ele segue a chance de spawn do pr\u00f3prio mod SCOURGE. As quests, itens e a voz v\u00eam do mod SCOURGE. Precisa do mod SCOURGE.",
+            "Scourge, an arena fighter with his own guards, is in every Lab raid, and his quests unlock.",
+            "O Scourge, um lutador da arena com os pr\u00f3prios guardas, aparece em toda raid na Lab, e as quests dele s\u00e3o liberadas.",
             [],
             OnRaid: ctx =>
             {
                 if (!ctx.Is("laboratory")) return;
-                Effects.ForceBoss(ctx, ModRequirements.ScourgeBoss, "followerScourgeEventLab", "4", LabZones);
+                Effects.ForceBoss(ctx, BotRoles.Scourge, "followerScourgeEventLab", "4", LabZones);
             },
-            Needs: new(ModRequirements.Scourge),
+            SptEvent: SeasonalEventType.Scourge,
             Maps: ["laboratory"],
             Kinds: EventKind.Bosses,
             RumorEn: "Ref lost one of his fighters in the Lab. They call him Scourge, and he brought friends.",
             RumorPt: "O Ref perdeu um dos lutadores dele na Lab. Chamam ele de Scourge, e ele levou amigos."),
 
         new("blackout", "Blackout", "Jul 2026", EventTag.Simulated,
-            "Wedge and his Black Division men are in every Lab raid, with another Black Division team at the gates. With Vultify's Blackout mod, every Lab raid also goes dark, with its gate-only extracts, keypad codes and arsenal key. Unlocks the recreated quest chain Wrench and Waterboarding. Needs the Black Division mod.",
-            "O Wedge e os homens da Black Division aparecem em toda raid na Lab, com outro time da Black Division nos port\u00f5es. Com o mod Blackout do Vultify, toda raid na Lab tamb\u00e9m fica no escuro, com s\u00f3 os port\u00f5es como sa\u00edda, c\u00f3digos nos teclados e a chave do arsenal. Libera a cadeia de quests recriada Wrench and Waterboarding. Precisa do mod Black Division.",
+            "Wedge and his Black Division men are in every Lab raid, with another Black Division team at the gates. The dark version of the Lab is a map of its own in the game. Unlocks the recreated quest chain Wrench and Waterboarding.",
+            "O Wedge e os homens da Black Division aparecem em toda raid na Lab, com outro time da Black Division nos port\u00f5es. A vers\u00e3o escura da Lab \u00e9 um mapa pr\u00f3prio do jogo. Libera a cadeia de quests recriada Wrench and Waterboarding.",
             [],
             OnRaid: ctx =>
             {
                 if (!ctx.Is("laboratory")) return;
-                VultifyBlackout.Force(ctx);
-                Effects.ForceBoss(ctx, BotRoles.Wedge, "blackDivIb", "3,3,3,4,4,6", BlackDivLab);
-                Effects.AddGroup(ctx, BotRoles.BlackDivAssault, "2,3", "BotZoneGate1,BotZoneGate2", 100);
+                Effects.ForceBoss(ctx, BotRoles.Wedge, "followerWedgeLab", "3,3,3,4,4,6", BlackDivLab);
+                Effects.AddGroup(ctx, BotRoles.BlackDivision, "2,3", "BotZoneGate1,BotZoneGate2", 100);
             },
-            Needs: new(ModRequirements.BlackDivision),
-            AlsoNeeds: new(ModRequirements.Blackout, "the darkness, the gate-only extracts and the keypad codes", "o apag\u00e3o, a sa\u00edda s\u00f3 pelos port\u00f5es e os c\u00f3digos dos teclados"),
             Maps: ["laboratory"],
             Kinds: EventKind.Bosses,
             RumorEn: "The Lab went dark and men in black are walking its halls. Their leader is called Wedge.",

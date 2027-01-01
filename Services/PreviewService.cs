@@ -80,8 +80,8 @@ public sealed class PreviewService(LocationTable locations, ICloner cloner, Seas
         return new RaidPreview(
             mapId,
             spawns,
-            airdrops.Count == 0 ? 0 : airdrops.Max(a => a.PlaneAirdropChance ?? 0),
-            airdrops.Count == 0 ? 0 : airdrops.Max(a => a.PlaneAirdropMax ?? 0),
+            airdrops.Count == 0 ? 0 : airdrops.Max(a => a.PlaneAirdropChance),
+            airdrops.Count == 0 ? 0 : airdrops.Max(a => a.PlaneAirdropMax),
             defs.Any(e => e.Mortar.Contains(mapId)),
             keycard,
             seasonal.Infection(mapId),

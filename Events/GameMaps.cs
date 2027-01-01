@@ -20,6 +20,11 @@ public static class GameMaps
         new("sandbox", "Ground Zero", "Ground Zero"),
         new("sandbox_high", "Ground Zero 21+", "Ground Zero 21+"),
         new("labyrinth", "Labyrinth", "Labirinto", Keycard: true),
+        new("laboratory_dark", "The Lab (dark)", "Lab (escura)"),
+        new("laboratory_event", "Infected Lab", "Lab infectada", Keycard: true),
+        new("factory_event", "Infected Factory", "Factory infectada"),
+        new("icebreaker", "Icebreaker", "Icebreaker", Keycard: true),
+        new("terminal", "Terminal", "Terminal"),
     ];
 
     public static readonly string[] AllIds = All.Select(m => m.Id).ToArray();
@@ -32,13 +37,13 @@ public static class GameMaps
     public static MapInfo? Get(string id) => All.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The maps a key of SPT's seasonal settings stands for: "factory4" and "sandbox" cover both of their variants,
+    /// The maps a key of SPT's seasonal settings stands for: "factory4" and "sandbox" cover all of their variants,
     /// the same mapping SPT uses for the zombie settings.
     /// </summary>
     public static IEnumerable<string> FromSeasonalKey(string key) => key.ToLowerInvariant() switch
     {
         "factory4" => ["factory4_day", "factory4_night"],
-        "sandbox" => ["sandbox", "sandbox_high"],
+        "sandbox" => ["sandbox", "sandbox_high", "sandbox_start"],
         var id => [id],
     };
 }

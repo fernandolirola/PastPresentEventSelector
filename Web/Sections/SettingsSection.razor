@@ -196,9 +196,9 @@
         new(nameof(MechanicsSettings.RitualStamina), "Gasto de vigor no ritual", "Ritual stamina drain", "Halloween com ritual", "Halloween with ritual", "x", 0.1,
             "Padr\u00e3o 3: o vigor gasta 3 vezes mais r\u00e1pido durante o ritual.", "Default 3: stamina drains 3 times faster during the ritual."),
         new(nameof(MechanicsSettings.ToxinDehydration), "Toxina: desidrata\u00e7\u00e3o", "Toxin: dehydration", "zumbis", "zombies", "", 0.01,
-            "Padr\u00e3o 0.84: a velocidade com que a hidrata\u00e7\u00e3o cai depois de ser infectado. 0 desliga.", "Default 0.84: how fast hydration drains after being infected. 0 turns it off."),
-        new(nameof(MechanicsSettings.ToxinHearing), "Toxina: perda de audi\u00e7\u00e3o", "Toxin: hearing loss", "zumbis", "zombies", "%", 1,
-            "Padr\u00e3o 20: quanto da audi\u00e7\u00e3o se perde ao ser infectado.", "Default 20: how much hearing is lost when infected."),
+            "Padr\u00e3o 0.5: a velocidade com que a hidrata\u00e7\u00e3o cai depois de ser infectado. 0 desliga.", "Default 0.5: how fast hydration drains after being infected. 0 turns it off."),
+        new(nameof(MechanicsSettings.ToxinHearingEffect), "Toxina: audi\u00e7\u00e3o abafada", "Toxin: muffled hearing", "zumbis", "zombies", "%", 1,
+            "Padr\u00e3o 100: a for\u00e7a do som abafado ao ser infectado. 0 desliga.", "Default 100: how strongly sound is muffled when infected. 0 turns it off."),
     ];
 
     private static int RotationPoolSize => EventSchedule.RotationPool.Count();

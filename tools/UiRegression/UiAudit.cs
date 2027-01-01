@@ -43,11 +43,11 @@ internal static class UiAudit
     {
         var baseline = config.Saved.Clone();
         var draft = baseline.Clone();
-        draft.Halloween.BotsHideFromZombies = true;
+        draft.Halloween.ZombieWaves = true;
         config.Update(c => { c.Language = "pt"; c.View = "list"; c.Presets["Keep"] = new PresetData(); });
         Check(config.TrySaveDraft(draft, baseline), "Display preferences do not invalidate an editable draft");
         Check(config.Saved.Language == "pt" && config.Saved.View == "list" && config.Saved.Presets.ContainsKey("Keep"), "Draft save preserves latest preferences and named presets");
-        Check(config.Saved.Halloween.BotsHideFromZombies, "Draft selection is saved");
+        Check(config.Saved.Halloween.ZombieWaves, "Draft selection is saved");
 
         baseline = config.Saved.Clone();
         draft = baseline.Clone();
@@ -87,7 +87,6 @@ internal static class UiAudit
             c.Mechanics = new MechanicsSettings();
             c.Mechanics.KollontayJam = 30;
             c.Mechanics.VengefulJam = 0;
-            c.Halloween.BotsHideFromZombies = !c.Halloween.BotsHideFromZombies;
         });
         Check(Pending().Count == 0, "Client-read settings alone do not require restart");
         config.Update(c => { c.Halloween.ZombieWaves = true; c.Halloween.ZombieWaveSizeMax = 9; });
@@ -184,18 +183,21 @@ internal static class UiAudit
 
     private static void Migration()
     {
-        var old = new PpesConfig { Mechanics = { ToxinHearing = 33 } };
-        Check(ConfigService.MigrateToxin("{ \"mechanics\": { \"toxinHydration\": 10, \"toxinHearing\": 33 } }", old) && old.Mechanics.ToxinHearing == 20,
-            "Old toxin defaults migrate to the game's values");
-        var current = new PpesConfig { Mechanics = { ToxinHearing = 33 } };
-        Check(!ConfigService.MigrateToxin("{ \"mechanics\": { \"toxinDehydration\": 0.84, \"toxinHearing\": 33 } }", current) && current.Mechanics.ToxinHearing == 33,
-            "A hearing value chosen with the new settings is kept");
+        var old = new PpesConfig { Mechanics = { ToxinDehydration = 0.84 } };
+        Check(ConfigService.MigrateToxin("{ \"mechanics\": { \"toxinDehydration\": 0.84, \"toxinHearing\": 20 } }", old) && old.Mechanics.ToxinDehydration == 0.5,
+            "The 4.1 toxin default becomes the 5.0 one");
+        var chosen = new PpesConfig { Mechanics = { ToxinDehydration = 2 } };
+        Check(ConfigService.MigrateToxin("{ \"mechanics\": { \"toxinDehydration\": 2, \"toxinHearing\": 33 } }", chosen) && chosen.Mechanics.ToxinDehydration == 2,
+            "A dehydration value the user chose on 4.1 is kept");
+        var current = new PpesConfig { Mechanics = { ToxinDehydration = 0.84 } };
+        Check(!ConfigService.MigrateToxin("{ \"mechanics\": { \"toxinDehydration\": 0.84, \"toxinHearingEffect\": 100 } }", current) && current.Mechanics.ToxinDehydration == 0.84,
+            "A value chosen on 5.0 is kept");
     }
 
     private static void ClientSettings()
     {
         var keys = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(Settings.LiveJson(new MechanicsSettings(), new HalloweenParts()))!.Keys;
-        Check(keys.Order().SequenceEqual(["botsHideFromZombies", "kollontayJam", "vengefulJam"]), "The client gets exactly the keys its plugin reads");
+        Check(keys.Order().SequenceEqual(["kollontayJam", "vengefulJam"]), "The client gets exactly the keys its plugin reads");
     }
 }
 

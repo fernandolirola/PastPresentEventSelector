@@ -99,16 +99,16 @@ public sealed class ConfigService
     }
 
     /// <summary>
-    /// Up to 1.7.4 the toxin sliders had wrong defaults (10 and 33) and a wrong sign, so an old hydration value is
-    /// dropped and the old hearing default becomes the game's 20.
+    /// The game's own dehydration went from 0.84 to 0.5 with 5.0, and hearing loss from a percentage to a strength.
+    /// A config from 4.1 that never touched them must not write the old game's values into the new one.
     /// </summary>
     internal static bool MigrateToxin(string text, PpesConfig loaded)
     {
         var mechanics = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })?["mechanics"] as JsonObject;
         if (mechanics is null) return false;
         bool Has(string key) => mechanics.Any(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
-        if (!Has("toxinHydration") || Has("toxinDehydration")) return false;
-        if (loaded.Mechanics?.ToxinHearing == 33) loaded.Mechanics.ToxinHearing = 20;
+        if (Has("toxinHearingEffect") || !(Has("toxinHearing") || Has("toxinHydration") || Has("toxinDehydration"))) return false;
+        if (loaded.Mechanics?.ToxinDehydration == 0.84) loaded.Mechanics.ToxinDehydration = new MechanicsSettings().ToxinDehydration;
         return true;
     }
 

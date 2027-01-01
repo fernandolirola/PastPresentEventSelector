@@ -7,7 +7,7 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace PPES.Events;
 
-internal sealed record ModProbe(BotTable Bots, IServiceProvider Services, ISptLogger<ModDetection> Logger);
+internal sealed record ModProbe(BotTable Bots);
 
 public sealed record ModRequirement(string Id, string Name, string ForgeUrl)
 {
@@ -24,17 +24,7 @@ public sealed record ModNeed(string Mod, string? LostEn = null, string? LostPt =
 
 public static class ModRequirements
 {
-    public const string BlackDivision = "blackdiv";
-    public const string Scourge = "scourge";
-    public const string Blackout = "vultifyblackout";
-    public const string ScourgeBoss = "bossScourgeEventLab";
-
-    public static readonly IReadOnlyList<ModRequirement> All =
-    [
-        new(BlackDivision, "Black Division", "https://sp-mod.com/mod/2511/wtt-black-division-redacted-home") { Detect = p => p.Bots.Types.ContainsKey(BotRoles.Wedge.ToLowerInvariant()) },
-        new(Scourge, "SCOURGE", "https://sp-mod.com/mod/3196/scourge") { Detect = p => p.Bots.Types.ContainsKey(ScourgeBoss.ToLowerInvariant()) },
-        new(Blackout, "Blackout (Vultify)", "https://sp-mod.com/mod/2843/blackout") { Detect = p => VultifyBlackout.Link(p.Services, p.Logger) },
-    ];
+    public static readonly IReadOnlyList<ModRequirement> All = [];
 
     private static IReadOnlySet<string> _installed = new HashSet<string>();
 
@@ -52,11 +42,11 @@ public static class ModRequirements
 
 /// <summary>Runs as late as it can, after other mods have loaded their bots, and right before the event quests read which mods are installed.</summary>
 [Injectable(TypePriority = OnLoadOrder.PostLoad + 4998999)]
-public sealed class ModDetection(BotTable bots, IServiceProvider services, ISptLogger<ModDetection> logger) : IOnLoad
+public sealed class ModDetection(BotTable bots, ISptLogger<ModDetection> logger) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        ModRequirements.Detect(new ModProbe(bots, services, logger));
+        ModRequirements.Detect(new ModProbe(bots));
         var found = ModRequirements.All.Where(r => r.Installed).Select(r => r.Name).ToList();
         if (found.Count > 0) logger.Info($"{ConfigService.LogPrefix} Mods used by events: {string.Join(", ", found)}");
         return Task.CompletedTask;

@@ -3,8 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using HarmonyLib;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
 
 namespace PPES.Client;
 
@@ -50,26 +49,5 @@ internal static class ClientMechanics
     {
         var match = Regex.Match(Read(), "\"" + key + @"""\s*:\s*(-?[\d.eE+-]+)");
         return match.Success && float.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
-    }
-
-    public static bool Bool(string key, bool fallback)
-    {
-        var match = Regex.Match(Read(), "\"" + key + @"""\s*:\s*(true|false)\b");
-        return match.Success ? match.Groups[1].Value == "true" : fallback;
-    }
-}
-
-internal static class ZombieHiding
-{
-    public static void Enable(Harmony harmony)
-    {
-        var method = AccessTools.Method(typeof(HalloweenHideFromInfectedLayer), nameof(HalloweenHideFromInfectedLayer.ShallUseNow))
-            ?? throw new MissingMethodException("HalloweenHideFromInfectedLayer.ShallUseNow");
-        harmony.Patch(method, postfix: new HarmonyMethod(typeof(ZombieHiding), nameof(AfterShallUseNow)));
-    }
-
-    private static void AfterShallUseNow(ref bool __result)
-    {
-        if (__result && !ClientMechanics.Bool("botsHideFromZombies", true)) __result = false;
     }
 }

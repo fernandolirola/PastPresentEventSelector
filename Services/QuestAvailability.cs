@@ -25,7 +25,8 @@ public sealed class QuestAvailability(TemplateTable templates, LocaleTable local
         foreach (var (id, quest) in templates.Quests ?? [])
         {
             if (english is not null && english.TryGetValue($"{id} name", out var localized)) names.Add(Normalize(localized));
-            if (quest.QuestName is { } internalName) names.Add(Normalize(internalName));
+            // the game shows a quest's own text over the global one
+            if (quest.Localization?.GetValueOrDefault("en")?.GetValueOrDefault($"{id} name") is { Length: > 0 } own) names.Add(Normalize(own));
         }
         return names;
     }

@@ -14,8 +14,8 @@
     @if (EventCatalog.Seasonal.Count(s => IsSeasonalActive(s.Id)) > 1)
     {
         <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-            @T("Mais de um evento sazonal ligado. O SPT aplica todos, mas as quests e itens de evento seguem s\u00f3 o \u00faltimo da lista. Pode haver efeitos estranhos.",
-               "More than one seasonal event is on. SPT applies them all, but event quests and items only follow the last one in the list. Expect some odd results.")
+            @T("Mais de um evento sazonal ligado. O SPT aplica todos. Pode haver efeitos estranhos.",
+               "More than one seasonal event is on. SPT applies them all. Expect some odd results.")
         </MudAlert>
     }
 
@@ -63,23 +63,14 @@
                                 <strong>@(halloween.ZombiesOn ? T("Aparecimento de zumbis: LIGADO", "Zombie spawning: ON") : T("Aparecimento de zumbis: DESLIGADO", "Zombie spawning: OFF"))</strong>
                                 <span>@HalloweenZombieStatus()</span>
                             </div>
-                            <label class="ppes-behavior">
-                                <span class="ppes-part-name">@T("Comportamento dos bots com zumbis", "Bot behavior with zombies")</span>
-                                <select class="ppes-input" value="@(halloween.BotsHideFromZombies ? "hide" : "normal")"
-                                        @onchange="@(e => Draft.Edit(w => w.Halloween.BotsHideFromZombies = e.Value?.ToString() == "hide"))">
-                                    <option value="normal">@T("IA normal (patrulha e combate)", "Normal AI (patrol and combat)")</option>
-                                    <option value="hide">@T("Esconder dos zumbis (padr\u00e3o do jogo)", "Hide from zombies (game default)")</option>
-                                </select>
-                                <span class="ppes-part-hint">@T("IA normal remove a ordem de se esconder do Halloween. Movimento e combate seguem a IA e as regras de hostilidade ativas. Requer o plugin do cliente; vale em at\u00e9 30 segundos ap\u00f3s salvar, sem reiniciar.", "Normal AI removes the Halloween hiding order. Movement and combat follow the active AI and hostility rules. Requires the client plugin; applies within 30 seconds of saving, without a restart.")</span>
-                            </label>
-                            @foreach (var part in parts.List.Where(p => p.Top))
+                            @foreach (var part in Shown(parts).Where(p => p.Top))
                             {
                                 @Option(parts, part)
                             }
                             <details class="ppes-options" open="@expanded.Contains(s.Id)">
                                 <summary @onclick="@(() => { if (!expanded.Add(s.Id)) expanded.Remove(s.Id); })">@T("Ritual, cultistas e regras do mapa", "Ritual, cultists and map rules")</summary>
                                 <div class="ppes-option-list">
-                                    @foreach (var part in parts.List.Where(p => !p.Top))
+                                    @foreach (var part in Shown(parts).Where(p => !p.Top))
                                     {
                                         @Option(parts, part)
                                     }
@@ -130,9 +121,9 @@
         new(nameof(HalloweenParts.Ritual), "Ritual do Zryachiy (2023)", "Zryachiy ritual (2023)",
             "Zryachiy andando pelos mapas. Matar ele come\u00e7a o ritual dos sacerdotes; se o ritual terminar, aparece o Zryachiy Vingativo (Mstyaschiy).",
             "Zryachiy roams the maps. Killing him starts the priests' ritual; if it finishes, Vengeful Zryachiy (Mstyaschiy) appears."),
-        new(nameof(HalloweenParts.Zombies), "Zumbis e infectados (2024)", "Zombies and infected (2024)",
-            "Infectados nos mapas e a barra de infec\u00e7\u00e3o. O SPT deixa desligado por padr\u00e3o porque fica muito dif\u00edcil.",
-            "Infected on the maps and the infection meter. SPT ships it off because it gets very hard.", Top: true),
+        new(nameof(HalloweenParts.Zombies), "Zumbis e infectados", "Zombies and infected",
+            "Infectados nos mapas e a barra de infec\u00e7\u00e3o. Ligado por padr\u00e3o no SPT.",
+            "Infected on the maps and the infection meter. On by default in SPT.", Top: true),
         new(nameof(HalloweenParts.ZombieWaves), "Ondas de refor\u00e7o de zumbis", "Zombie reinforcement waves",
             "Adiciona novas ondas at\u00e9 perto do fim do raide. Quantidade, intervalo, tipo de infectado e zona podem variar. Precisa que os zumbis estejam ligados.",
             "Adds new waves until near the end of the raid. Count, interval, infected type and zone can vary. Requires zombies to be enabled.", Top: true, NeedsZombies: true),
@@ -146,8 +137,8 @@
             "Durante o Halloween, entrar na Lab n\u00e3o precisa de cart\u00e3o.",
             "During Halloween, entering the Lab needs no keycard."),
         new(nameof(HalloweenParts.Outbreak2026), "Surto de 2026", "2026 outbreak",
-            "Halloween 2026: liga os zumbis, infectados em todos os mapas (Customs e Interchange tamb\u00e9m), Tagilla infectado onde h\u00e1 infectados, sem perda de karma ao matar Scavs como Scav, e as 5 quests de Halloween 2026 (Skier e Therapist). Os mapas Infected Factory e Infected Lab n\u00e3o existem no SPT, ent\u00e3o as quests usam a Factory e a Lab normais.",
-            "Halloween 2026: turns the zombies on, infected on every map (Customs and Interchange too), Infected Tagilla wherever there are infected, no karma loss for killing Scavs as a Scav, and the 5 Halloween 2026 quests (Skier and Therapist). The Infected Factory and Infected Lab maps are not in SPT, so the quests use the normal Factory and Lab."),
+            "Liga os zumbis em todo mapa que tem infectados, com Tagilla infectado e sem perda de karma ao matar Scavs como Scav.",
+            "Turns the zombies on, on every map that has infected, with Infected Tagilla and no karma loss for killing Scavs as a Scav."),
         new(nameof(HalloweenParts.Loot), "Loot de Halloween", "Halloween loot",
             "Ab\u00f3boras com doces em gavetas, jaquetas e computadores, e pistolas de sinaliza\u00e7\u00e3o e sinalizadores verde-\u00e1cido com os Scavs, como nos Halloweens de 2023 a 2025.",
             "Pumpkins with sweets in drawers, jackets and computers, and signal pistols and acid green flares on Scavs, as in the 2023 to 2025 Halloweens."),
@@ -189,6 +180,14 @@
         SeasonalIds.AprilFools => AprilFoolsGroup,
         _ => null,
     };
+
+    /// <summary>Two Lab rules only do something when SPT's Halloween names a map for them.</summary>
+    private IEnumerable<PartDef> Shown(PartGroup group) => group.List.Where(p => p.Property switch
+    {
+        nameof(HalloweenParts.LabInfectedOnly) => Calendar.InfectedOnlyMaps.Count > 0,
+        nameof(HalloweenParts.FreeLab) => Calendar.HalloweenFreeEntry.Count > 0,
+        _ => true,
+    });
 
     private bool GetPart(PartGroup group, PartDef part) => (bool)group.Of(Working).GetType().GetProperty(part.Property)!.GetValue(group.Of(Working))!;
 
@@ -252,8 +251,8 @@
             return T("Ligado pelo Surto de 2026. Os infectados aparecem em todos os mapas compat\u00edveis.",
                 "Enabled by 2026 outbreak. Infected spawn on every supported map.");
         if (Working.Halloween.Zombies)
-            return T("Ligado por Zumbis e infectados (2024). Usa os mapas e as taxas de infec\u00e7\u00e3o do evento original.",
-                "Enabled by Zombies and infected (2024). Uses the original event maps and infection rates.");
+            return T("Ligado por Zumbis e infectados. Usa os mapas e as taxas de infec\u00e7\u00e3o do evento original.",
+                "Enabled by Zombies and infected. Uses the original event maps and infection rates.");
         return T("Ligar o Halloween n\u00e3o liga os zumbis sozinho. Marque Zumbis e infectados ou Surto de 2026 abaixo.",
             "Turning on Halloween does not enable zombies by itself. Select Zombies and infected or 2026 outbreak below.");
     }

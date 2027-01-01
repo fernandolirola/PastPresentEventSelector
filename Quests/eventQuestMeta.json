@@ -58,7 +58,10 @@
    "668bcd253e2c5f65cc64d7da",
    "668bcd367eb38c3c4d58603c",
    "668bcd7459a35c28386482d0",
-   "668bcd6c3e2c5f65cc64d7dc"
+   "668bcd6c3e2c5f65cc64d7dc",
+   "668bcccc167d507eb01a268b",
+   "668bccf963acb16d63707043",
+   "668bcd1b194be70f18427a00"
   ],
   "tarkovMystery": [
    "66040e19ab236c96120c928a",
@@ -126,7 +129,8 @@
    "08933600828b8a218248f6ad",
    "625a4a3cceacb087cb3ecfa9",
    "599fc850cd893349582bad81",
-   "7d5b0064cbf8037884b476cd"
+   "7d5b0064cbf8037884b476cd",
+   "6603fe74e773dcf3b0099f88"
   ],
   "casusBelli": [
    "2205efeedc7d4db3f89d9dfb",
@@ -169,16 +173,7 @@
    "9f7a2777b4661e7e2830271a"
   ],
   "shiftingBalance": [
-   "f67ddda9789e9e5ab6c9312e",
-   "c40f8571e8448ba9790b3168",
-   "81ec022a649f6cd427b051c8",
-   "974a286e0d65fd8b86c45d95",
-   "6a8c52f475b106bfd3bf19f9",
-   "2631ca0dc33d580829260d7c",
-   "6d3eda528853643a3accb896",
-   "b80a95eed0f78cbfaf553ed9",
-   "6618456cfeb2482a952adbbe",
-   "cade27e61e8dcba950c1e002"
+   "6d3eda528853643a3accb896"
   ],
   "terraGroupTrail": [
    "17b8a7ebfa74fbfd77b9bb19",
@@ -201,12 +196,86 @@
    "0c069cd07b1de7402d66a391",
    "89843e7b3c683b5d33a82020"
   ],
-  "halloween2026": [
-   "c736f86333db1c901ac91499",
-   "ca4c53ababc42d7e8e329f6f",
-   "a29792ea9bc4faf6443743c9",
-   "4522f9a056378ee7172f3705",
-   "b6758dc59d202bc15b4e9630"
+  "permanentBossPresence": [
+   "647710905320c660d91c15a5"
+  ],
+  "targradTales": [
+   "6863cf925eaeb676d50a9651",
+   "6863d9bcd3bfdcb2bc075956",
+   "6863e09a5f4d17fd3e01feee",
+   "686403eeb4aaef121c0f0f06"
+  ],
+  "cultistPilgrimage": [
+   "64916da7ad4e722c106f2345"
+  ],
+  "mortarStrike": [
+   "66e01aca214f88109006a4b5",
+   "66e01ad15a8890455a0d9eea",
+   "66e01ad6835f78499f049180",
+   "66e01adbd3d014f3ae061c12",
+   "66e01ae0c391e4c94903d220",
+   "66e01c4c475acf7e0102d296"
+  ],
+  "supplyAndDemand": [
+   "66a74c628410476dd65543be",
+   "66a75b44243a6548ff5e5ff9",
+   "66a77394243a6548ff5e601d",
+   "66a78dada472ad7f845b71f7"
+  ],
+  "keyToSalvation": [
+   "6672ec2a2b6f3b71be794cc5"
+  ],
+  "hustle": [
+   "6658a15615cbb1b2c6014d5b"
+  ],
+  "ammoShortage": [
+   "655e427b64d09b4122018228"
+  ],
+  "bossesAndRogues": [
+   "649570491bb4d158bc4d0168",
+   "649567f359eab30d1b7c9585"
+  ],
+  "hardcoreMode": [
+   "649af47d717cb30e7e4b5e26"
+  ],
+  "bloodhounds": [
+   "64764abcd125ab430a14ccb5"
+  ],
+  "bandages": [
+   "641dbfd7f43eda9d810d7137"
+  ],
+  "halloween": [
+   "66e3e2ee2136472d220bcb36",
+   "670404a2ea1caa8f2e0be106",
+   "67190f6c1b3f4964d90d71e9",
+   "66e3e2fcb26de0e0790d3fe6",
+   "67040b3d10b18d153a08f636",
+   "67190f9c7b0991dc22064766",
+   "67190febcce4a5fdf605d4f8",
+   "67191048eddf081d340d4c6e",
+   "671910d5dbd4354ac10e9784",
+   "67040b6c45eaf70db10dbec6",
+   "67040ba4578a46e44a05c0a8",
+   "67040c22cc1f3752720376e9",
+   "67040c43ce929d6ee506c7c7",
+   "67040c5b4ac6d9c18c0ade26",
+   "67040c78bf4be8a4ef041a65",
+   "67040c92bf4be8a4ef041a6c",
+   "67040cae4ac6d9c18c0ade2c",
+   "6727ef2c6015b7cc540ea754",
+   "67040ccdcc1f3752720376ef"
+  ],
+  "christmas": [
+   "675031be899713ccad00060c",
+   "675031d3884e1da4a90b3bc9",
+   "6750320e23fc8fd9cc087d14",
+   "67503247622398376d0b57cd",
+   "675031e1f300496cc4104450",
+   "675031f57775aada6b0f96a1",
+   "67503219527c9a38e80496ae",
+   "67503260899713ccad00060e",
+   "676c243577f0257dd50239e6",
+   "676c243fb16f4b14b905e7f4"
   ]
  },
  "requires": {
@@ -223,28 +292,7 @@
   "2205efeedc7d4db3f89d9dfb": "ppesPillager",
   "10d1162f8ae60e50891f6d86": "ppesPillager",
   "7beb898924b12465dc2c19f0": "ppesCleanupCrew",
-  "dab2b2417f139adedf0e4361": "ppesCleanupCrew",
-  "27eac80111920a83cfc99bc5": "blackdiv",
-  "3af67df450db86a20f89811c": "blackdiv",
-  "2b4871cf2e346bf43d83c5c4": "blackdiv",
-  "1145cbbc960f5de957cf0427": "blackdiv",
-  "349fc1f8ad64d22bc5ed6847": "blackdiv"
+  "dab2b2417f139adedf0e4361": "ppesCleanupCrew"
  },
- "swaps": [
-  {
-   "quest": "ca4c53ababc42d7e8e329f6f",
-   "from": "5447a9cd4bdc2dbd208b4567",
-   "to": "69f9ebbcaae020b0db02f65d"
-  },
-  {
-   "quest": "ca4c53ababc42d7e8e329f6f",
-   "from": "5aaa5dfee5b5b000140293d3",
-   "to": "69f9ec5a7596e93e340c0a1e"
-  },
-  {
-   "quest": "ca4c53ababc42d7e8e329f6f",
-   "from": "657024e3c5d7d4cb4d07856a",
-   "to": "6a9961d053d704c9d005660e"
-  }
- ]
+ "swaps": []
 }

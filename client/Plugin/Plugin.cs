@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.HealthSystem;
 using HarmonyLib;
-using SPT.Common.Http;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 
 namespace PPES.Client;
 
@@ -14,153 +17,142 @@ namespace PPES.Client;
 /// Client fixes for the event content. Each patch is a no-op unless the problem it fixes is present.
 /// </summary>
 [BepInPlugin(PpesIds.Guid, "zezinho-PastPresentEventSelector", PpesVersion.Value)]
-[BepInDependency("com.morebotsapi.tacticaltoaster", BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency("com.sptushonka.core")]
 [BepInDependency("com.acidphantasm.botplacementsystem", BepInDependency.DependencyFlags.SoftDependency)]
-public class Plugin : BaseUnityPlugin
+[BepInDependency("me.sol.sain", BepInDependency.DependencyFlags.SoftDependency)]
+public class Plugin : BasePlugin
 {
-    private void Awake()
+    internal static ManualLogSource LogSource;
+
+    public override void Load()
     {
-        var harmony = new Harmony("zezinho.ppes.client");
-        Try("Ritual group fix", () => RitualGroupSpawn.Enable(harmony, Logger));
-        Try("Zombie hiding setting", () => ZombieHiding.Enable(harmony));
-        Try("MoreBotsAPI wave headroom", () => MoreBotsWaveHeadroom.Enable(harmony, Logger));
-        Try("Custom faction support", () => CustomFactionSupport.Enable(harmony));
-        Try("Faction spawn point fix", () => FactionSpawnPoints.Enable(harmony));
-        Try("Infected melee fix", () => InfectedMeleeFix.Enable(harmony));
-        Try("Boss misfire setting", () => BossMisfire.Enable(harmony));
+        LogSource = Log;
+        // the faction roles come first: everything after them looks roles up in the game's enum
+        Try("Custom faction support", () =>
+        {
+            CustomFactions.AddRoles();
+            CustomFactions.AddSettings();
+            new CustomFactionGroupsPatch().Enable();
+        });
+        Try("Ritual group fix", () =>
+        {
+            new RitualGroupPatch().Enable();
+            new RitualSupportsPatch().Enable();
+        });
+        Try("Faction wave headroom", () =>
+        {
+            if (!IL2CPPChainloader.Instance.Plugins.ContainsKey("com.acidphantasm.botplacementsystem")) return;
+            new BotCapPatch().Enable();
+            new BotCreatedPatch().Enable();
+        });
+        Try("Faction spawn point fix", () => new FactionSpawnPointsPatch().Enable());
+        Try("Infected melee fix", () => new InfectedMeleePatch().Enable());
+        Try("Boss misfire setting", () =>
+        {
+            new KollontayJamPatch().Enable();
+            new VengefulJamPatch().Enable();
+        });
     }
 
     // each fix is independent, so one that no longer matches the game must not block the others
     private void Try(string name, Action enable)
     {
         try { enable(); }
-        catch (Exception ex) { Logger.LogWarning($"{name} not applied: {ex.Message}"); }
+        catch (Exception ex) { Log.LogWarning($"{name} not applied: {ex.Message}"); }
     }
 }
 
-internal static class MoreBotsWaveHeadroom
+/// <summary>ABPS caps the bots on a map, and faction groups past the cap would never arrive, so the cap grows with them.</summary>
+internal static class WaveHeadroom
 {
-    private static MethodInfo _isCustomRole;
-    private static BepInEx.Logging.ManualLogSource _logger;
-    private static int _baseCap;
-    private static int _headroom;
+    internal static int BaseCap;
+    internal static int Extra;
 
-    public static void Enable(Harmony harmony, BepInEx.Logging.ManualLogSource logger)
+    internal static bool IsFaction(BotOwner owner) => owner != null && PpesIds.IsFaction((int)owner.Profile.Info.Settings.Role);
+}
+
+public class BotCapPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotsController), nameof(BotsController.SetSettings));
+
+    [PatchPostfix, HarmonyPriority(Priority.Last), HarmonyAfter("com.acidphantasm.botplacementsystem")]
+    public static void Postfix(BotsController __instance)
     {
-        var manager = AccessTools.TypeByName("MoreBotsAPI.CustomWildSpawnTypeManager");
-        var huntManager = AccessTools.TypeByName("MoreBotsAPI.Components.HuntManager");
-        var abps = AccessTools.TypeByName("BotPlacementSystemClient.Plugin");
-        _logger = logger;
-        if (manager is not null)
-            _isCustomRole = AccessTools.Method(manager, "IsCustomWildSpawnType", [typeof(int)])
-                ?? throw new MissingMethodException(manager.FullName, "IsCustomWildSpawnType");
-
-        // MoreBotsAPI 2.1.1 assumes every bot has an Id_spawn. Foreign and synthetic bots do not
-        // always have one, and its global OnBotCreated callback otherwise throws before the other
-        // subscribers get to finish their spawn work (upstream issue #5 / pull request #6).
-        var huntCreated = huntManager is null ? null : AccessTools.Method(huntManager, "OnBotCreated");
-        if (huntCreated is not null)
-        {
-            harmony.Patch(huntCreated,
-                prefix: new HarmonyMethod(typeof(MoreBotsWaveHeadroom), nameof(BeforeMoreBotsHuntCreated))
-                {
-                    priority = Priority.First,
-                });
-            logger.LogInfo("MoreBotsAPI 2.1.1 foreign-bot spawn guard enabled");
-        }
-
-        if (abps is null) return;
-
-        harmony.Patch(AccessTools.Method(typeof(BotsController), nameof(BotsController.SetSettings)),
-            postfix: new HarmonyMethod(typeof(MoreBotsWaveHeadroom), nameof(AfterSetSettings))
-            {
-                priority = Priority.Last,
-                after = ["com.acidphantasm.botplacementsystem"],
-            });
-        harmony.Patch(AccessTools.Method(typeof(BotOwner), "Create"),
-            postfix: new HarmonyMethod(typeof(MoreBotsWaveHeadroom), nameof(AfterBotCreated)) { priority = Priority.Last });
-        logger.LogInfo($"ABPS detected: adaptive custom-bot wave headroom enabled{(manager is null ? " for PPES factions" : " for PPES and MoreBotsAPI factions")}");
+        WaveHeadroom.BaseCap = __instance._maxCount;
+        WaveHeadroom.Extra = 0;
     }
+}
 
-    private static void AfterSetSettings(BotsController __instance)
-    {
-        _baseCap = __instance._maxCount;
-        _headroom = 0;
-    }
+public class BotCreatedPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotOwner), nameof(BotOwner.Create));
 
-    private static void AfterBotCreated(Player player)
+    [PatchPostfix, HarmonyPriority(Priority.Last)]
+    public static void Postfix(Player player)
     {
-        if (player is null || !player.IsAI || !IsCustom(player.Profile.Info.Settings.Role)) return;
+        if (player == null || !player.IsAI || !PpesIds.IsFaction((int)player.Profile.Info.Settings.Role)) return;
         var controller = BotsController.FindBotControllerEditorOnly();
-        if (controller is null || _baseCap <= 0) return;
+        if (controller is null || WaveHeadroom.BaseCap <= 0) return;
 
-        var customProfiles = controller.Bots.BotOwners
-            .Where(owner => owner is not null && IsCustom(owner.Profile.Info.Settings.Role))
-            .Select(owner => owner.ProfileId)
-            .ToHashSet(StringComparer.Ordinal);
-        customProfiles.Add(player.ProfileId);
-        var required = customProfiles.Count;
-        if (required <= _headroom) return;
-        _headroom = required;
-        controller._maxCount = _baseCap + _headroom;
+        var profiles = new HashSet<string>(StringComparer.Ordinal) { player.ProfileId };
+        foreach (var owner in controller.Bots.BotOwners)
+            if (WaveHeadroom.IsFaction(owner)) profiles.Add(owner.ProfileId);
+        if (profiles.Count <= WaveHeadroom.Extra) return;
+        WaveHeadroom.Extra = profiles.Count;
+        controller._maxCount = WaveHeadroom.BaseCap + WaveHeadroom.Extra;
         controller.BotSpawner?.SetMaxBots(controller._maxCount);
         controller.ZonesLeaveController?.SetMaxBots(controller._maxCount);
-        _logger?.LogInfo($"Custom-bot headroom {_headroom}; effective bot cap {controller._maxCount}");
-    }
-
-    private static bool IsCustom(WildSpawnType role)
-    {
-        var id = (int)role;
-        return PpesIds.IsFaction(id) || _isCustomRole is not null && (bool)_isCustomRole.Invoke(null, [id]);
-    }
-
-    private static bool BeforeMoreBotsHuntCreated(BotOwner bot)
-    {
-        return bot?.SpawnProfileData?.SpawnParams?.Id_spawn is not null;
+        Plugin.LogSource.LogInfo($"Faction headroom {WaveHeadroom.Extra}; effective bot cap {controller._maxCount}");
     }
 }
 
-internal static class CustomFactionSupport
+internal static class CustomFactions
 {
-    private static bool _groupsAdded;
+    internal static bool GroupsAdded;
 
-    public static void Enable(Harmony harmony)
+    /// <summary>The server names these roles in waves and bot profiles, so the game has to know them by name.</summary>
+    public static void AddRoles() =>
+        EnumInjector.InjectEnumValues<WildSpawnType>(PpesIds.Factions.ToDictionary(f => f.Role, f => (object)f.Id));
+
+    public static void AddSettings()
     {
-        var settingsField = AccessTools.Field(typeof(WildSpawnTypeExtension), "_spawnTypeSettings")
-            ?? throw new MissingFieldException(nameof(WildSpawnTypeExtension), "_spawnTypeSettings");
-        var settings = settingsField.GetValue(null) as IDictionary<WildSpawnType, WildSpawnTypeSettings>
+        var settings = WildSpawnTypeExtension._spawnTypeSettings
             ?? throw new InvalidOperationException("WildSpawnType settings are unavailable");
-        var difficultiesField = AccessTools.Field(typeof(BotInternalSettingsController), "ExcludedDifficulties")
-            ?? throw new MissingFieldException(nameof(BotInternalSettingsController), "ExcludedDifficulties");
-        var difficulties = difficultiesField.GetValue(null) as IDictionary<WildSpawnType, List<BotDifficulty>>
+        var difficulties = BotInternalSettingsController.ExcludedDifficulties
             ?? throw new InvalidOperationException("Bot difficulty exclusions are unavailable");
-
         foreach (var custom in PpesIds.Factions)
         {
             var role = (WildSpawnType)custom.Id;
             if (!settings.ContainsKey(role))
-            {
-                var roleSettings = new WildSpawnTypeSettings(true, true, true, "ScavRole/" + custom.ScavRole)
+                settings.Add(role, new WildSpawnTypeSettings(true, true, true, "ScavRole/" + custom.ScavRole)
                 {
-                    CountAsBossForStatistics = false,
-                };
-                settings.Add(role, roleSettings);
-            }
-            if (!difficulties.ContainsKey(role))
-                difficulties.Add(role, new List<BotDifficulty> { BotDifficulty.easy, BotDifficulty.hard, BotDifficulty.impossible });
+                    CountAsBossForStatistics = new Il2CppSystem.Nullable<bool>(false),
+                });
+            if (difficulties.ContainsKey(role)) continue;
+            var excluded = new Il2CppSystem.Collections.Generic.List<BotDifficulty>();
+            excluded.Add(BotDifficulty.easy);
+            excluded.Add(BotDifficulty.hard);
+            excluded.Add(BotDifficulty.impossible);
+            difficulties.Add(role, excluded);
         }
-
-        var init = AccessTools.Method(typeof(WildSpawnTypeExtension), "Init")
-            ?? throw new MissingMethodException(nameof(WildSpawnTypeExtension), "Init");
-        harmony.Patch(init, postfix: new HarmonyMethod(typeof(CustomFactionSupport), nameof(AfterInit)));
     }
+}
 
-    private static void AfterInit()
+public class CustomFactionGroupsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(WildSpawnTypeExtension), nameof(WildSpawnTypeExtension.Init));
+
+    [PatchPostfix]
+    public static void Postfix()
     {
-        if (_groupsAdded) return;
+        if (CustomFactions.GroupsAdded) return;
         foreach (var custom in PpesIds.Factions)
-            WildSpawnTypeExtension.SubInitList(new List<WildSpawnType> { (WildSpawnType)custom.Id });
-        _groupsAdded = true;
+        {
+            var group = new Il2CppSystem.Collections.Generic.List<WildSpawnType>();
+            group.Add((WildSpawnType)custom.Id);
+            WildSpawnTypeExtension.SubInitList(group);
+        }
+        CustomFactions.GroupsAdded = true;
     }
 }
 
@@ -169,19 +161,16 @@ internal static class CustomFactionSupport
 /// and rejects any spawn point with an "enemy" inside its 70-120 m sphere, holding faction waves until nearby Scavs
 /// leave. Factions only keep clear of human players when picking a point, as they did before 1.7.0.
 /// </summary>
-internal static class FactionSpawnPoints
+public class FactionSpawnPointsPatch : ModulePatch
 {
-    public static void Enable(Harmony harmony)
-    {
-        var target = AccessTools.Method(typeof(EFT.Game.Spawning.SpawnSystem), "AllAlivePotentialEnemiesPlayers",
-                [typeof(BotDifficulty), typeof(WildSpawnType), typeof(string)])
-            ?? throw new MissingMethodException("SpawnSystem.AllAlivePotentialEnemiesPlayers");
-        harmony.Patch(target, postfix: new HarmonyMethod(typeof(FactionSpawnPoints), nameof(Postfix)) { priority = Priority.Last });
-    }
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(EFT.Game.Spawning.SpawnSystem), nameof(EFT.Game.Spawning.SpawnSystem.AllAlivePotentialEnemiesPlayers),
+            [typeof(BotDifficulty), typeof(WildSpawnType), typeof(string)]);
 
-    private static void Postfix(WildSpawnType role, ref List<IPlayer> __result)
+    [PatchPostfix, HarmonyPriority(Priority.Last)]
+    public static void Postfix(WildSpawnType role, ref Il2CppSystem.Collections.Generic.List<IPlayer> __result)
     {
-        if (PpesIds.IsFaction((int)role)) __result = new List<IPlayer>();
+        if (PpesIds.IsFaction((int)role)) __result = new Il2CppSystem.Collections.Generic.List<IPlayer>();
     }
 }
 
@@ -189,43 +178,48 @@ internal static class FactionSpawnPoints
 /// Kollontay and Vengeful Zryachiy jam the player's weapon through the game's misfire effect. The page sets how many
 /// seconds it lasts; the server hands the values out at /ppes/mechanics and they are re-read every half minute.
 /// </summary>
-internal static class BossMisfire
+public class KollontayJamPatch : ModulePatch
 {
     // Kollontay applies 5 s; other callers (map triggers) pass their own time and are left alone
-    private const float KollontayStock = 5f;
-    private static float _kollontay = KollontayStock;
-    private static float _vengeful = -1f;
+    private const float Stock = 5f;
+    private static bool _applying;
 
-    public static void Enable(Harmony harmony)
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.AddMisfireEffect));
+
+    [PatchPrefix]
+    public static bool Prefix(ActiveHealthController __instance, Il2CppSystem.Nullable<float> workTime, bool reapply)
     {
-        harmony.Patch(AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.AddMisfireEffect)),
-            prefix: new HarmonyMethod(typeof(BossMisfire), nameof(AddMisfirePrefix)));
-        harmony.Patch(AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.DoEventEffect)),
-            prefix: new HarmonyMethod(typeof(BossMisfire), nameof(DoEventPrefix)));
+        if (_applying || workTime is null || !workTime.HasValue || workTime.Value != Stock) return true;
+        var seconds = ClientMechanics.Number("kollontayJam", Stock);
+        if (seconds == Stock) return true;
+        if (seconds <= 0f) return false;
+        _applying = true;
+        try { __instance.AddMisfireEffect(new Il2CppSystem.Nullable<float>(seconds), reapply); }
+        finally { _applying = false; }
+        return false;
     }
 
-    private static void Refresh()
+    /// <summary>Adds a jam of exactly this length, even when it happens to match Kollontay's.</summary>
+    internal static void Jam(ActiveHealthController health, float seconds)
     {
-        _kollontay = ClientMechanics.Number("kollontayJam", _kollontay);
-        _vengeful = ClientMechanics.Number("vengefulJam", _vengeful);
+        _applying = true;
+        try { health.AddMisfireEffect(new Il2CppSystem.Nullable<float>(seconds)); }
+        finally { _applying = false; }
     }
+}
 
-    private static bool AddMisfirePrefix(ref float? workTime)
-    {
-        Refresh();
-        if (workTime != KollontayStock) return true;
-        if (_kollontay <= 0f) return false;
-        workTime = _kollontay;
-        return true;
-    }
+public class VengefulJamPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.DoEventEffect));
 
-    private static bool DoEventPrefix(ActiveHealthController __instance)
+    [PatchPrefix]
+    public static bool Prefix(ActiveHealthController __instance)
     {
-        Refresh();
-        if (_vengeful < 0f) return true;
+        var seconds = ClientMechanics.Number("vengefulJam", -1f);
+        if (seconds < 0f) return true;
         // keep the panic, replace the jam that never ends
-        __instance.AddEffect<ActiveHealthController.PanicEffect>(EBodyPart.Head, 0f);
-        if (_vengeful > 0f) __instance.AddMisfireEffect(_vengeful);
+        __instance.AddEffect<ActiveHealthController.PanicEffect>(EBodyPart.Head, new Il2CppSystem.Nullable<float>(0f));
+        if (seconds > 0f) KollontayJamPatch.Jam(__instance, seconds);
         return false;
     }
 }
@@ -235,23 +229,13 @@ internal static class BossMisfire
 /// for every bot, so infected chase players but never swing. This prefix runs after SAIN's and lets the game's code run
 /// again for bots on the zombie animator. HarmonyX runs every prefix, and __runOriginal is the final say.
 /// </summary>
-internal static class InfectedMeleeFix
+public class InfectedMeleePatch : ModulePatch
 {
-    private static AccessTools.FieldRef<BotMeleeWeaponData, BotOwner> _owner;
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotMeleeWeaponData), nameof(BotMeleeWeaponData.RunToEnemyUpdate));
 
-    public static void Enable(Harmony harmony)
+    [PatchPrefix, HarmonyPriority(Priority.Last), HarmonyAfter("me.sol.sain")]
+    public static void Prefix(BotMeleeWeaponData __instance, ref bool __runOriginal)
     {
-        var target = AccessTools.Method(typeof(BotMeleeWeaponData), "RunToEnemyUpdate") ?? throw new MissingMethodException("BotMeleeWeaponData.RunToEnemyUpdate");
-        // the owner lives on the BotData base class, under a name that changes between game builds
-        var field = AccessTools.FindIncludingBaseTypes(typeof(BotMeleeWeaponData), t => AccessTools.GetDeclaredFields(t).FirstOrDefault(f => f.FieldType == typeof(BotOwner)))
-            ?? throw new MissingFieldException("BotMeleeWeaponData has no BotOwner field");
-        _owner = AccessTools.FieldRefAccess<BotMeleeWeaponData, BotOwner>(field);
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(InfectedMeleeFix), nameof(Prefix)) { priority = Priority.Last, after = ["me.sol.sain"] });
-    }
-
-    private static void Prefix(BotMeleeWeaponData __instance, ref bool __runOriginal)
-    {
-        if (__runOriginal || _owner is null) return;
-        if (_owner(__instance)?.AIData?.UseZombieSimpleAnimator == true) __runOriginal = true;
+        if (!__runOriginal && __instance._owner?.AIData?.UseZombieSimpleAnimator == true) __runOriginal = true;
     }
 }

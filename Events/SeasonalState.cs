@@ -15,7 +15,7 @@ public sealed class SeasonalState
     public const string SummonGroup = "halloweensummon";
     public const string CultGroup = "halloweennightcult";
     public const string ZombieGroup = "halloweenzombies";
-    /// <summary>Halloween 2026 infection on maps SPT leaves at zero (Customs and Interchange).</summary>
+    /// <summary>Outbreak infection on maps SPT leaves at zero but has infected spawns for.</summary>
     public const double OutbreakInfection = 40;
 
     private readonly SeasonalCalendar _stock;
@@ -50,12 +50,9 @@ public sealed class SeasonalState
     public bool Cult => (HalloweenOn && Halloween.Cultists) || (AprilFoolsOn && AprilFools.RitualAndCult);
     public bool ZombiesOn => HalloweenOn && Halloween.ZombiesOn;
     public bool Santa => (WinterOn && Christmas.Santa) || (AprilFoolsOn && AprilFools.Santa);
-    /// <summary>April Fools adds Santa without a setting; true when the user turned him off there.</summary>
     public bool RemoveSanta => AprilFoolsOn && !Santa;
-    /// <summary>SPT always makes bots dance around the map trees at Christmas.</summary>
-    public bool StopDancingTree => WinterOn && !Christmas.Khorovod;
-    /// <summary>April Fools turns the summon event on without a setting.</summary>
-    public bool DisableSummonEvent => AprilFoolsOn && !Ritual;
+    public bool Khorovod => WinterOn && Christmas.Khorovod;
+    public bool StopDancingTree => !Khorovod;
 
     public IReadOnlySet<string> InfectedOnlyMaps => ZombiesOn && Halloween.LabInfectedOnly ? _stock.InfectedOnlyMaps : new HashSet<string>();
 
@@ -63,7 +60,10 @@ public sealed class SeasonalState
 
     /// <summary>Infection per seasonal map key, as SPT gets it.</summary>
     public IReadOnlyDictionary<string, double> InfectionByKey =>
-        _stock.Infection.ToDictionary(p => p.Key, p => Halloween.Outbreak2026 && p.Value <= 0 ? OutbreakInfection : p.Value);
+        _stock.Infection.ToDictionary(p => p.Key, p => Halloween.Outbreak2026 && p.Value <= 0 && HasInfected(p.Key) ? OutbreakInfection : p.Value);
+
+    private bool HasInfected(string key) =>
+        _stock.BossGroups.TryGetValue(ZombieGroup, out var byMap) && GameMaps.FromSeasonalKey(key).Any(byMap.ContainsKey);
 
     /// <summary>Infection on a map in percent, or null when zombies are off or the map has no setting.</summary>
     public double? Infection(string mapId) =>

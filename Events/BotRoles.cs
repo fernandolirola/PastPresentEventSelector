@@ -7,8 +7,9 @@ public sealed record RoleOption(string Role, string NameEn, string NamePt);
 /// <summary>Display names of the spawn roles the preview lists, and the ones its editor can add.</summary>
 public static class BotRoles
 {
-    public const string Wedge = "bossWedge";
-    public const string BlackDivAssault = "blackDivAssault";
+    public const string Wedge = "bossWedgeLab";
+    public const string BlackDivision = "pmcBotBlackDiv";
+    public const string Scourge = "bossScourgeEventLab";
 
     private static readonly Dictionary<string, (string En, string Pt)> Names = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -43,7 +44,15 @@ public static class BotRoles
         ["infectedCivil"] = ("Infected civilians", "Civis infectados"),
         ["infectedLaborant"] = ("Infected lab staff", "Laboratoristas infectados"),
         [Wedge] = ("Wedge", "Wedge"),
-        [BlackDivAssault] = ("Black Division", "Black Division"),
+        [BlackDivision] = ("Black Division", "Black Division"),
+        ["blackDivision"] = ("Black Division", "Black Division"),
+        ["bossWedge"] = ("Wedge", "Wedge"),
+        ["bossBullyBlackDiv"] = ("Reshala (Black Division)", "Reshala (Black Division)"),
+        [Scourge] = ("Scourge", "Scourge"),
+        ["infectedScreamer"] = ("Infected Screamer", "Infectado gritador"),
+        ["vsRF"] = ("Russian soldiers", "Soldados russos"),
+        ["vsRFSniper"] = ("Russian snipers", "Snipers russos"),
+        ["exUsecFree"] = ("Rogues (free)", "Rogues (livres)"),
     };
 
     // trigger-only and event-scripted roles (ritual, Santa's helpers) are left out
@@ -51,11 +60,9 @@ public static class BotRoles
     [
         "bossBully", "bossKojaniy", "bossSanitar", "bossGluhar", "bossKilla", "bossTagilla", "bossKolontay", "bossBoar", "bossKnight", "bossPartisan",
         "bossZryachiy", "sectantPriest", "sectantOni", "sectantPredvestnik", "sectantPrizrak", "arenaFighterEvent", "exUsec", "pmcBot",
-        "skier", "peacemaker", "gifter", "infectedTagilla", "infectedAssault", "infectedPmc", "infectedCivil", "infectedLaborant",
-        .. PpesIds.Factions.Select(f => f.Role), Wedge, BlackDivAssault,
+        "skier", "peacemaker", "gifter", "infectedTagilla", "infectedAssault", "infectedPmc", "infectedCivil", "infectedLaborant", "infectedScreamer",
+        .. PpesIds.Factions.Select(f => f.Role), Wedge, BlackDivision, Scourge,
     ];
-
-    private static readonly HashSet<string> BlackDivisionRoles = new(StringComparer.OrdinalIgnoreCase) { Wedge, BlackDivAssault };
 
     /// <summary>Plain Scavs and PMCs; the preview leaves them out.</summary>
     public static readonly IReadOnlySet<string> Ignored = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -69,7 +76,7 @@ public static class BotRoles
     /// <summary>Roles the editor can add: the bots this server can build.</summary>
     public static IReadOnlyList<RoleOption> AddableRoles() =>
         Addable
-            .Where(r => BlackDivisionRoles.Contains(r) ? ModRequirements.IsInstalled(ModRequirements.BlackDivision) : FactionCatalog.CanSpawn(r))
+            .Where(FactionCatalog.CanSpawn)
             .Select(r => NameOf(r) is var (en, pt) ? new RoleOption(r, en, pt) : null!)
             .ToList();
 }

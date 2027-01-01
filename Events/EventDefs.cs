@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using PPES.Quests;
+using SPTarkov.Server.Core.Models.Enums;
 
 namespace PPES.Events;
 
@@ -55,6 +56,7 @@ public sealed record QuestLink(string Name, string Url, bool Gated);
 /// <param name="RumorEn">Line a trader sends at login while the event is on.</param>
 /// <param name="FreeAccess">Maps whose keycard requirement the event removes at load.</param>
 /// <param name="Mortar">Maps the event turns the mortar barrages on for, at load.</param>
+/// <param name="SptEvent">Event of SPT's own calendar that is switched on with this one, at load.</param>
 public sealed record PastEventDef(
     string Id,
     string Name,
@@ -75,7 +77,8 @@ public sealed record PastEventDef(
     string RumorPt = "",
     string? Wiki = null,
     string[]? FreeAccess = null,
-    string[]? Mortar = null)
+    string[]? Mortar = null,
+    SeasonalEventType? SptEvent = null)
 {
     public string[] Maps { get; init; } = Maps ?? [];
     public string[] Touches { get; init; } = Touches ?? [];
@@ -89,10 +92,10 @@ public sealed record PastEventDef(
         AllNeeds.Where(n => !n.Partial && !n.Requirement.Installed).Select(n => n.Requirement).FirstOrDefault();
 
     /// <summary>The event's quests: the game's ones it unlocks plus the ones PPES recreated for it and could load.</summary>
-    public string[] Quests => [.. QuestIds, .. QuestCatalog.LoadedFor(Id)];
+    public string[] Quests => [.. QuestIds.Union(QuestCatalog.LoadedFor(Id))];
 
     /// <summary>Load-time edits and quest unlocks only take effect on server start; raid edits apply from the next raid.</summary>
-    public bool NeedsRestart => OnLoad is not null || Quests.Length > 0 || FreeAccess.Length > 0 || Mortar.Length > 0;
+    public bool NeedsRestart => OnLoad is not null || Quests.Length > 0 || FreeAccess.Length > 0 || Mortar.Length > 0 || SptEvent is not null;
 
     public EventKind AllKinds =>
         Kinds | (Quests.Length > 0 || WikiEventQuests.ByEvent.ContainsKey(Id) ? EventKind.Quests : EventKind.None);

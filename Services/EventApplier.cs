@@ -14,7 +14,6 @@ namespace PPES.Services;
 [Injectable(TypePriority = OnLoadOrder.PostLoad + 5000000)]
 public sealed class EventApplier(
     ConfigService config,
-    SeasonalCalendar calendar,
     GlobalTable globals,
     TradersTable traders,
     HideoutTable hideout,
@@ -56,9 +55,6 @@ public sealed class EventApplier(
             }
         }
 
-        if (SeasonalState.Started(config, calendar).DisableSummonEvent && globals.Configuration?.EventSettings is { } eventSettings)
-            eventSettings.EventActive = false;
-
         ApplyMechanics(config.Applied.Mechanics);
 
         logger.Success(applied.Count == 0
@@ -88,7 +84,7 @@ public sealed class EventApplier(
         if (globals.Configuration?.Health?.Effects?.ZombieInfection is { } toxin)
         {
             if (m.ToxinDehydration != defaults.ToxinDehydration) toxin.Dehydration = -m.ToxinDehydration;
-            if (m.ToxinHearing != defaults.ToxinHearing) toxin.HearingDebuffPercentage = m.ToxinHearing / 100;
+            if (m.ToxinHearingEffect != defaults.ToxinHearingEffect && toxin.Hearing is { } hearing) hearing.Intensity = m.ToxinHearingEffect / 100;
         }
     }
 }

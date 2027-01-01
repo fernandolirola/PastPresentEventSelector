@@ -38,16 +38,19 @@ internal static class SeasonalRaidContent
 
     public static bool IsInfected(string? role) => role?.StartsWith("infected", StringComparison.OrdinalIgnoreCase) == true;
 
-    /// <summary>Same rule as SPT's AddEventBossesToMaps: a boss is added only when the map does not have it yet.</summary>
+    /// <summary>Same rule as SPT's AddEventBossesToMaps: a boss is added, with all its entries, only when the map did not have it yet.</summary>
     private static void AddGroup(RaidContext ctx, IEnumerable<BossLocationSpawn> group)
     {
         var spawns = ctx.Location.BossLocationSpawn!;
-        foreach (var boss in group)
-        {
-            if (spawns.Any(b => b.TriggerName != "botEvent" && b.BossName == boss.BossName)) continue;
+        var present = spawns.Where(b => b.TriggerName != "botEvent").Select(b => b.BossName).ToHashSet();
+        var before = spawns.ToList();
+        // the ritual is triggered by bots, which the rule above ignores, so what SPT already placed is left out here
+        foreach (var boss in group.Where(b => !present.Contains(b.BossName) && !before.Any(s => SameSpawn(s, b))))
             spawns.Add(ctx.Cloner.Clone(boss)!);
-        }
     }
+
+    private static bool SameSpawn(BossLocationSpawn a, BossLocationSpawn b) =>
+        a.BossName == b.BossName && a.BossZone == b.BossZone && a.TriggerName == b.TriggerName && a.TriggerId == b.TriggerId;
 
     public static void AddZombieWaves(RaidContext ctx, HalloweenParts waves)
     {
@@ -55,7 +58,9 @@ internal static class SeasonalRaidContent
         var templates = spawns.Where(b => IsInfected(b.BossName) && !string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (templates.Length == 0) return;
 
-        var lastWave = (int)Math.Round((ctx.Location.EscapeTimeLimit ?? 0) * 60) - 2 * 60;
+        var lastWave = (int)Math.Round(ctx.Location.EscapeTimeLimit * 60) - 2 * 60;
+        // the maps only list screamers now, and a wave of those alone would be nothing but howling
+        var roles = WaveRoles(ctx.MapId);
         var (intervalMin, intervalMax) = (waves.ZombieWaveIntervalMin, Math.Max(waves.ZombieWaveIntervalMin, waves.ZombieWaveIntervalMax));
         var (sizeMin, sizeMax) = (waves.ZombieWaveSizeMin, Math.Max(waves.ZombieWaveSizeMin, waves.ZombieWaveSizeMax));
         for (var time = Random.Shared.Next(intervalMin, intervalMax + 1) * 60; time <= lastWave; time += Random.Shared.Next(intervalMin, intervalMax + 1) * 60)
@@ -64,6 +69,7 @@ internal static class SeasonalRaidContent
             for (var member = 0; member < waveSize; member++)
             {
                 var spawn = ctx.Cloner.Clone(templates[Random.Shared.Next(templates.Length)])!;
+                if (spawn.BossName == "infectedScreamer") spawn.BossName = spawn.BossEscortType = roles[Random.Shared.Next(roles.Length)];
                 spawn.BossChance = 100;
                 spawn.BossEscortAmount = "0";
                 spawn.Supports = [];
@@ -78,6 +84,13 @@ internal static class SeasonalRaidContent
             }
         }
     }
+
+    private static string[] WaveRoles(string mapId) => mapId.ToLowerInvariant() switch
+    {
+        "laboratory" or "laboratory_event" => ["infectedLaborant", "infectedPmc"],
+        "sandbox" or "sandbox_high" or "sandbox_start" or "tarkovstreets" => ["infectedCivil", "infectedAssault", "infectedPmc"],
+        _ => ["infectedAssault", "infectedPmc"],
+    };
 
     /// <summary>Same as SPT's AddGifterBotToMaps; ABPS ships Santa at 0% on every map.</summary>
     private static void AddSanta(RaidContext ctx, SeasonalEventConfig seasonalConfig)

@@ -98,16 +98,13 @@ public sealed class PresetData
     public List<string> Events { get; set; } = [];
 }
 
-/// <summary>Independent Halloween settings. Normal AI replaces forced hiding by default.</summary>
+/// <summary>Independent Halloween settings.</summary>
 public sealed class HalloweenParts
 {
     /// <summary>Halloween 2023: roaming Zryachiy, the priests' ritual and Vengeful Zryachiy.</summary>
-    public bool Ritual { get; set; } = true;
-    /// <summary>Halloween 2024: infected and map infection. SPT ships it off.</summary>
-    public bool Zombies { get; set; }
-    /// <summary>Keep the game's Halloween hiding layer instead of normal patrol and combat AI.</summary>
-    [Applies(Applies.Live)]
-    public bool BotsHideFromZombies { get; set; }
+    public bool Ritual { get; set; }
+    /// <summary>Infected and map infection.</summary>
+    public bool Zombies { get; set; } = true;
     /// <summary>Adds infected reinforcement waves after the stock finite schedule.</summary>
     [Applies(Applies.NextRaid)]
     public bool ZombieWaves { get; set; }
@@ -120,11 +117,11 @@ public sealed class HalloweenParts
     [Applies(Applies.NextRaid), Limits(1, 30, Decimals = 0, AtLeast = nameof(ZombieWaveIntervalMin))]
     public int ZombieWaveIntervalMax { get; set; } = 5;
     /// <summary>Halloween 2025: Oni, Harbinger and Ghost cultists.</summary>
-    public bool Cultists { get; set; } = true;
+    public bool Cultists { get; set; }
     /// <summary>With zombies on, SPT clears the Lab's own bosses and raiders so only infected are left.</summary>
     public bool LabInfectedOnly { get; set; } = true;
     public bool FreeLab { get; set; } = true;
-    /// <summary>Halloween 2026: infected on every map, Infected Tagilla, no Scav karma loss and the 2026 quests. Brings the zombies with it.</summary>
+    /// <summary>Halloween 2026: infected on every map that has spawns for them, Infected Tagilla and no Scav karma loss. Brings the zombies with it.</summary>
     public bool Outbreak2026 { get; set; }
     /// <summary>Pumpkins with sweets in containers, signal pistols and acid green flares on Scavs.</summary>
     public bool Loot { get; set; } = true;
@@ -133,7 +130,7 @@ public sealed class HalloweenParts
     public bool ZombiesOn => Zombies || Outbreak2026;
 }
 
-/// <summary>Pieces of SPT's April Fools that can be switched on their own. All on in SPT's stock config.</summary>
+/// <summary>Pieces of the April Fools SPT had up to 4.1, which can be switched on their own.</summary>
 public sealed class AprilFoolsParts
 {
     public bool Winter { get; set; } = true;
@@ -141,13 +138,13 @@ public sealed class AprilFoolsParts
     public bool RitualAndCult { get; set; } = true;
 }
 
-/// <summary>Pieces of SPT's Christmas and New Year that can be switched on their own. All on in SPT's stock config.</summary>
+/// <summary>Pieces of Christmas and New Year that can be switched on their own. The defaults are SPT's.</summary>
 public sealed class ChristmasParts
 {
     public bool Santa { get; set; } = true;
     public bool Hideout { get; set; } = true;
     /// <summary>Christmas 2024: the tree event and the dancing bots around it.</summary>
-    public bool Khorovod { get; set; } = true;
+    public bool Khorovod { get; set; }
     public bool WinterClothes { get; set; } = true;
 }
 
@@ -168,10 +165,10 @@ public sealed class MechanicsSettings
     public double RitualStamina { get; set; } = 3;
     /// <summary>Zombie infection: how fast hydration drains, written to the game as a negative value.</summary>
     [Limits(0, 100)]
-    public double ToxinDehydration { get; set; } = 0.84;
-    /// <summary>Zombie infection: hearing lost, in percent.</summary>
+    public double ToxinDehydration { get; set; } = 0.5;
+    /// <summary>Zombie infection: strength of the muffled hearing, in percent of the game's.</summary>
     [Limits(0, 100, Decimals = 0)]
-    public double ToxinHearing { get; set; } = 20;
+    public double ToxinHearingEffect { get; set; } = 100;
 }
 
 public sealed class PpesConfig
