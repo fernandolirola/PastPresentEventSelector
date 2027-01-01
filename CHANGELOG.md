@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- Now works on 5.0. On 4.1, keep using 1.7.7.
+- Event quests that 5.0 removed from the game are back. 189 event quests now unlock with their events.
+- The Blackout and Scourge Incursion events no longer need other mods.
+- Halloween now starts with the zombies on and the ritual and the night of the cult off, like the 5.0 defaults.
+- New Year and April Fools only start when you turn them on or the rotation draws them, because the game no longer has dates for them.
+- Removed the "Bot behavior with zombies" option. Bots in 5.0 don't hide from zombies anymore.
+
 ## 1.7.7
 
 - Fixed Mechanic not offering Import Control with the Arms Race event on. The quest asked for level 99. It now only needs its usual earlier quest.
