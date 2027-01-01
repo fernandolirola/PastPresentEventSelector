@@ -1,7 +1,7 @@
 <Project>
   <!-- one version for the server and the client plugin: the Forge checks the plugin's against the mod's -->
   <PropertyGroup>
-    <Version>1.8.0</Version>
+    <Version>1.8.1</Version>
     <SPTPath Condition="'$(SPTPath)' == ''">C:\SPT50</SPTPath>
   </PropertyGroup>
 </Project>

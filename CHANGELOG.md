@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Fixed raids failing to start with Fika, with an error about 'ppesCleanupCrew' or an object reference.
+
 ## 1.8.0
 
 - Now works on 5.0. On 4.1, keep using 1.7.7.

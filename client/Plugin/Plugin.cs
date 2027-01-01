@@ -34,6 +34,12 @@ public class Plugin : BasePlugin
             CustomFactions.AddSettings();
             new CustomFactionGroupsPatch().Enable();
         });
+        Try("Faction bot settings", () =>
+        {
+            new FactionBotSettingsPatch().Enable();
+            // another plugin may have made the game load its bot settings already
+            if (BotInternalSettingsController._isLoaded) FactionBotSettingsPatch.Postfix();
+        });
         Try("Ritual group fix", () =>
         {
             new RitualGroupPatch().Enable();
@@ -153,6 +159,49 @@ public class CustomFactionGroupsPatch : ModulePatch
             WildSpawnTypeExtension.SubInitList(group);
         }
         CustomFactions.GroupsAdded = true;
+    }
+}
+
+/// <summary>
+/// The game builds settings for every role in its enum when a raid starts, and a role without loaded settings stops the
+/// raid. Fika replaces this loader and goes through the .NET copy of the enum, which does not have the injected roles.
+/// </summary>
+public class FactionBotSettingsPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        AccessTools.Method(typeof(BotInternalSettingsController), nameof(BotInternalSettingsController.LoadInternal));
+
+    [PatchPostfix, HarmonyPriority(Priority.Last)]
+    public static void Postfix()
+    {
+        foreach (var custom in PpesIds.Factions)
+        {
+            try { AddMissing(custom); }
+            catch (Exception ex) { Plugin.LogSource.LogError($"Bot settings for {custom.Role} could not be added: {ex.Message}"); }
+        }
+    }
+
+    private static void AddMissing(FactionRole custom)
+    {
+        var role = (WildSpawnType)custom.Id;
+        BotSettingsComponents settings = null;
+        foreach (var table in new[] { BotInternalSettingsController.AllSettingsPvp, BotInternalSettingsController.AllSettingsPve })
+            foreach (var difficulty in Enum.GetValues<BotDifficulty>())
+            {
+                if (table.ContainsKey(difficulty, role)) continue;
+                settings ??= Load(role, custom.Role);
+                if (settings is null) return;
+                table.Add(difficulty, role, settings);
+            }
+    }
+
+    private static BotSettingsComponents Load(WildSpawnType role, string name)
+    {
+        var settings = BotInternalSettingsController.LoadByDifficulty(BotDifficulty.normal, role, false, false);
+        if (settings is not null) return settings;
+        // a server without PPES, or one where the faction failed to load, never spawns it, but the raid still needs an entry
+        Plugin.LogSource.LogWarning($"The server sent no bot settings for {name}; using the PMC ones");
+        return BotInternalSettingsController.LoadByDifficulty(BotDifficulty.normal, WildSpawnType.pmcBot, false, false);
     }
 }
 
